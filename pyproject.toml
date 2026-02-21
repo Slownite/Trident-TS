@@ -1,0 +1,50 @@
+[project]
+name = "trident-ts"
+version = "0.1.0"
+description = "Multimodal State-Space Foundation Model: Perception (V), Memory (M), Prediction (P)"
+readme = "README.rst"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "Samuel Diop", email = "snfdiop@outlook.com" }]
+
+dependencies = [
+    "torch",
+    "torchvision",
+    "lightning",
+    "einops",
+    "click",
+    "numpy",
+    "tqdm",
+    "wandb[media]",
+    "lerobot",
+    "omegaConf",
+    "pytest",
+    "scipy",           # For ESN spectral radius normalization
+    "onnx",            # Basic ONNX tools work on CPU
+]
+
+[project.optional-dependencies]
+# Use 'just setup-gpu' in the cloud to install these 
+gpu = [ 
+    "mamba-ssm",       
+    "causal-conv1d",    
+    "triton",
+    "onnxruntime-gpu",
+    "cuda-python"
+]
+dev = [ "ruff", "pytest" ]
+
+[project.scripts]
+trident-ts = "trident_ts.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/trident_ts"]
+
+[[tool.uv.index]]
+name = "pytorch-cu121"
+url = "https://download.pytorch.org/whl/cu121"
+explicit = true
