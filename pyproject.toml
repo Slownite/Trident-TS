@@ -1,7 +1,7 @@
 [project]
 name = "trident-ts"
 version = "0.1.0"
-description = "Multimodal State-Space Foundation Model: Perception (V), Memory (M), Prediction (P)"
+description = "Multimodal State-Space Foundation Model for Climate: Perception (V), Memory (M), Prediction (P)"
 readme = "README.rst"
 requires-python = ">=3.12"
 license = { text = "MIT" }
@@ -16,23 +16,31 @@ dependencies = [
     "numpy",
     "tqdm",
     "wandb[media]",
-    "lerobot",
     "omegaConf",
     "pytest",
     "scipy",           # For ESN spectral radius normalization
-    "onnx",            # Basic ONNX tools work on CPU
+    "xarray",          # For WeatherBench 2 Zarr handling
+    "zarr",            # Backend for WB2 data streaming
+    "gcsfs",           # To stream directly from Google Cloud Storage
+    "dask[complete]",  # Parallelized lazy loading for large climate chunks
+    "netcdf4",         # Support for alternative climate data formats
 ]
 
 [project.optional-dependencies]
-# Use 'just setup-gpu' in the cloud to install these 
+# Standard GPU requirements for Mamba and optimized kernels
 gpu = [ 
-    "mamba-ssm",       
-    "causal-conv1d",    
+    "mamba-ssm",       # Selective State Space Model
+    "causal-conv1d",   # Required for Mamba layers
     "triton",
     "onnxruntime-gpu",
     "cuda-python"
 ]
-dev = [ "ruff", "pytest" ]
+dev = [ 
+    "ruff", 
+    "pytest",
+    "ipython",         # For interactive WB2 data exploration
+    "matplotlib"       # For local plotting of climate quartiles
+]
 
 [project.scripts]
 trident-ts = "trident_ts.cli:main"

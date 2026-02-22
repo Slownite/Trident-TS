@@ -1,0 +1,28 @@
+# 🔱 Trident-TS: Lightweight CPU Config
+model:
+  latent_dim: 256                  # Reduced to lower memory overhead
+  dino_arch: "dinov2_vits14"        # Smallest DINOv2 variant for faster CPU inference
+  esn_res_dim: 512                 # Smaller reservoir to keep matrix ops fast on CPU
+  spectral_radius: 0.9
+  leaking_rate: 0.5                # Faster leaking to prioritize recent changes
+  mamba_layers: 2                  # Fewer layers to reduce recursive overhead
+  quantiles: [0.25, 0.5, 0.75]
+  lr: 5e-4
+
+data:
+  train_url: "gs://weatherbench2/datasets/era5/1959-2022-6h-64x32_equiangular_with_pole_points.zarr"
+  variables: ["2m_temperature", "surface_pressure", "u_component_of_wind", "v_component_of_wind"]
+  batch_size: 2                    # Low batch size to prevent system RAM overflow
+  window_size: 12                  # Shorter context for faster step times
+  num_workers: 0                   # 0 workers avoids multiprocessing overhead on some CPUs
+
+trainer:
+  accelerator: "cpu"
+  devices: 1
+  precision: "32-true"             # CPUs handle 32-bit floats natively
+  max_epochs: 20
+  limit_train_batches: 100         # Fast debug mode: only 100 batches per epoch
+
+wandb:
+  project: "trident-wm-weather"
+  name: "cpu-debug-run"

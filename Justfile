@@ -3,16 +3,15 @@ set shell := ["bash", "-c"]
 # Smart detection: Only use 'nix develop' if we aren't already in a Nix shell
 nix_cmd := if env_var_or_default("IN_NIX_SHELL", "false") == "false" { "nix develop --impure --command " } else { "" }
 
-# 1. Install Nix (Run this first on a fresh RunPod instance)
+# 1. Environment Bootstrap
 install-nix:
-    curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix | sh -s -- install
+    curl --proto '=https' --sv1.2 -sSf -L https://install.determinate.systems/nix | sh -s -- install
 
-# Initialize GPU Environment: Compiles Mamba kernels and ONNX runtimes in the cloud
 setup-gpu:
-    @echo "🔧 Mapping RunPod drivers..."
+    @echo "🔧 Mapping RunPod drivers for CUDA kernel compilation..."
     sudo mkdir -p /run/opengl-driver/lib
     sudo find /usr/lib/x86_64-linux-gnu -name 'libcuda.so*' -exec ln -sf {} /run/opengl-driver/lib/ \;
-    @echo "📦 Installing State-Space Model kernels and GPU dependencies..."
+    @echo "📦 Installing Mamba SSM kernels and Climate GPU dependencies..."
     {{nix_cmd}} bash -c "uv venv && uv pip install -e .[gpu]"
 
 # 2. Local Development (CPU)
@@ -20,29 +19,28 @@ dev-install:
     @echo "🛠️ Installing trident-ts in editable mode (Local CPU)..."
     {{nix_cmd}} uv pip install -e .[dev]
 
-# 3. Core Training Commands
-# Usage: just train config=configs/energy_sprint.yaml device=gpu
-train config="configs/config_cpu_debug.yaml" device="cpu":
-    {{nix_cmd}} trident-ts train --config {{config}} --device {{device}}
+# 3. Data Operations
+# Pre-calculates Mean/Std from WeatherBench 2 Zarr stores via the new CLI command
+prepare-stats config="configs/config_cpu.yaml":
+    @echo "📊 Calculating WeatherBench 2 normalization statistics..."
+    {{nix_cmd}} trident-ts prepare --config {{config}}
 
-# 4. Production & Forecasting Flex (The "Gritty Details")
-# Export the Mamba/ESN hybrid to ONNX for API deployment
-export-onnx ckpt output="model.onnx":
-    @echo "🚀 Exporting Multimodal Foundation Model to ONNX..."
-    {{nix_cmd}} trident-ts export --checkpoint {{ckpt}} --output {{output}}
-
-# Benchmark Mamba linear scaling vs. local Transformer baselines
-benchmark model="model.onnx":
-    @echo "⏱️ Benchmarking inference latency..."
-    {{nix_cmd}} python src/trident_ts/scripts/benchmark.py --model {{model}}
+# 4. Core Training Commands
+# Usage: just train config=configs/config_gpu.yaml device=gpu
+# Added --debug flag as a default for the CPU recipe to ensure a fast functional check
+train config="configs/config_cpu.yaml" device="cpu":
+    @echo "🚀 Launching Training Sequence..."
+    {{nix_cmd}} trident-ts train --config {{config}} --device {{device}} {{ if device == "cpu" { "--debug" } else { "" } }}
 
 # 5. Validation & Utility
-test-shapes config="configs/config_cpu_test.yaml":
-    @echo "🧪 Verifying Dual-Stream (ESN + DINOv2) tensor shapes..."
+# Verifies the fused [DINOv2 + ESN] -> Mamba -> Quantile pipeline shapes
+test-shapes config="configs/config_cpu.yaml":
+    @echo "🧪 Verifying World Model tensor flow (V-M-D)..."
     {{nix_cmd}} trident-ts test-shapes --config {{config}}
 
 check-gpu:
-    {{nix_cmd}} python -c "import torch; print(f'GPU Available: {torch.cuda.is_available()}'); print(f'Device: {torch.cuda.get_device_name(0) if torch.cuda.is_available() else \"None\"}')"
+    {{nix_cmd}} python -c "import torch; print(f'GPU Available: {torch.cuda.is_available()}'); \
+                          print(f'Device: {torch.cuda.get_device_name(0) if torch.cuda.is_available() else \"None\"}')"
 
 clean:
     @echo "🗑️ Cleaning project artifacts..."

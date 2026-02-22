@@ -1,0 +1,27 @@
+# 🔱 Trident-TS: High-Performance GPU Config
+model:
+  latent_dim: 512
+  dino_arch: "dinov2_vitl14"        # Large backbone for better spatial features
+  esn_res_dim: 2048                # Large reservoir for high-dimensional memory
+  spectral_radius: 0.95
+  leaking_rate: 0.3
+  mamba_layers: 4
+  quantiles: [0.25, 0.5, 0.75]
+  lr: 1e-4
+
+data:
+  train_url: "gs://weatherbench2/datasets/era5/1959-2022-6h-64x32_equiangular_with_pole_points.zarr"
+  variables: ["2m_temperature", "surface_pressure", "u_component_of_wind", "v_component_of_wind"]
+  batch_size: 16                   # Increased for GPU parallelization
+  window_size: 48                  # 2 days of context
+  num_workers: 8
+
+trainer:
+  accelerator: "gpu"
+  devices: 1
+  precision: "16-mixed"            # Fast 16-bit training
+  max_epochs: 100
+
+wandb:
+  project: "trident-wm-weather"
+  name: "gpu-run-v1"
